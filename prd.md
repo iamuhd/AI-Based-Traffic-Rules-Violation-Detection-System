@@ -2,20 +2,6 @@
 
 **Project Title:** AI-Based Traffic Rules Violation Detection System  
 **Subtitle:** An Improved Approach Using Machine Learning and Computer Vision  
-**Version:** 1.0  
-**Date:** December 1, 2026  
-**Academic Context:** BS Artificial Intelligence — Machine Learning Lab (Open-Ended Lab)  
-**Institution:** Iqra University  
-**Instructor:** Sir Shahid Mehmood  
-**Project Team:**  
-- Xavier Rock (71340)  
-- Umair Hassan (71371)  
-- Malik Faizan Ali (71430)  
-- Huzaifa Mehmood (71333)  
-- Muhammad Awais (71428)  
-- Taha Akbar Khan (71350)  
-- Akash Kumar (71861)  
-
 ---
 
 ## 1. Executive Summary & Vision
