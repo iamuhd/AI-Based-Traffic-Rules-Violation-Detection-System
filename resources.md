@@ -6,7 +6,7 @@ This document maps dataset needs and useful resources to the seven ranked work a
 
 | Dataset / Resource | Potential Use | Important Limitations |
 |---|---|---|
-| [BDD100K](https://bdd-data.berkeley.edu/) | Driving videos and images for object detection and day/night road-scene experiments | Labels do not cover every project class or every frame. Road conditions and plates may not represent Pakistan. Check current access and usage terms. |
+| [BDD100K](https://bdd-data.berkeley.edu/) ([toolkit and label format](https://github.com/bdd100k/bdd100k)) | **Recommended starting dataset for the YOLO road-object baseline.** It provides annotated road objects, including cars, trucks, buses, motorcycles, riders, traffic lights, and traffic signs. | Its labels do not include the project's helmet/seat-belt violations, plate text, or configured stop-line events. BDD labels may need conversion to YOLO format. Road conditions and plates may not represent Pakistan. Check current access and dataset terms. |
 | [UA-DETRAC](https://detrac-db.rit.albany.edu/) | Traffic-camera vehicle detection and tracking experiments | Vehicle-focused; does not provide the project's complete violation labels, helmet/seat-belt labels, or Pakistani plate data. Check current access and usage terms. |
 | [Dark Zurich](https://www.trace.ethz.ch/publications/2019/GCMA/) | Supplementary urban nighttime imagery for low-light experiments | Not a substitute for labeled nighttime traffic videos from the target environment; verify dataset access and terms. |
 | [LOL Low-Light](https://daooshee.github.io/BMVC2018website/) | Paired low-/normal-light images for experimenting with enhancement methods | Primarily useful for image-enhancement experiments; not a traffic detection or violation dataset. Verify terms before use. |
@@ -48,7 +48,11 @@ Keep footage provenance, consent/permission, source camera, date/condition, and 
 
 **Dataset required:** Labeled frames for the classes configured in the YOLO detector, with a held-out test set containing day and night examples.
 
-**Useful data:** Start with available BDD100K object labels and UA-DETRAC vehicle labels where their classes and terms fit. Extend with the project annotations from Workstream 2 for riders, helmets, traffic lights, and local road scenes. Do not treat vehicle-only datasets as a complete training set for all project classes.
+**Recommended annotated dataset:** Use **BDD100K** as the first fine-tuning dataset for a general road-object YOLO baseline. Its road-object annotations cover useful starting classes such as cars, trucks, buses, motorcycles, riders, and traffic lights. Download/access and label formats are documented through the [BDD100K toolkit](https://github.com/bdd100k/bdd100k) and [documentation](https://doc.bdd100k.com/). Convert its annotations to YOLO format if needed, and keep a documented class mapping.
+
+**Important scope limit:** BDD100K does not provide the project's helmet/seat-belt labels, Pakistani plate recognition labels, or scene-specific red-light/lane/stop-line violation labels. Use those classes only after adding suitable annotations from permitted project footage. UA-DETRAC is an optional additional source for vehicle detection/tracking, but it is less suitable as the sole dataset for a broader road-object baseline.
+
+**Baseline distinction:** If the initial goal is only to measure an off-the-shelf pretrained YOLO model, run it on a fixed, permitted local test sample without fine-tuning. For a dataset-trained baseline, fine-tune on BDD100K's annotated training split and evaluate on a held-out split; keep all frames from a source video in one split. In either case, report which classes are actually labeled and measured.
 
 **Prepare:** Split by source video or camera before extracting frames so near-duplicate frames cannot leak between training, validation, and test sets. Record class mappings and report per-class precision, recall, F1, and mAP@0.5.
 
