@@ -1,0 +1,25 @@
+# Datasets are large and supplied separately; keep only the placeholders.
+datasets/dataset1/*
+!datasets/dataset1/README_PLACEHOLDER.txt
+datasets/dataset2/*
+!datasets/dataset2/README_PLACEHOLDER.txt
+datasets/bdd100k/
+datasets/bdd100k_raw/
+datasets/bdd100k_subset/
+
+# Training / prediction outputs and weights
+runs/
+outputs/*
+!outputs/.gitkeep
+*.pt
+configs/generated_*.yaml
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+venv/
+
+# Kaggle API token -- password jaisa hai, kabhi commit mat karna
+kaggle.json
+.kaggle/

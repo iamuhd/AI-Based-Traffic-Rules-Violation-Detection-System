@@ -1,0 +1,27 @@
+# EXAMPLE ONLY - dataset1 (the dataset Boss will supply for train/test).
+#
+# Do not train from this file as-is. When the real dataset arrives:
+#   1. Put it in datasets/dataset1/ (see datasets/dataset1/README_PLACEHOLDER.txt)
+#   2. If it already contains a data.yaml, use that one - it is the truth.
+#   3. Otherwise copy this file to datasets/dataset1/data.yaml and fix the
+#      paths AND the class names to match the annotation exactly.
+#
+# The class names below are EXAMPLES based on PRD FR-03 (vehicles, riders,
+# helmets, traffic lights). They MUST be confirmed against the real dataset
+# annotation - class order must match the ids in the label .txt files.
+# Number plate, seat belt, violations and tracking are other tasks and are
+# deliberately NOT classes here.
+
+path: ../datasets/dataset1   # placeholder - adjust to the real location
+train: images/train
+val: images/val
+test: images/test
+
+names:
+  0: car
+  1: motorcycle
+  2: bus
+  3: truck
+  4: rider
+  5: helmet
+  6: traffic_light

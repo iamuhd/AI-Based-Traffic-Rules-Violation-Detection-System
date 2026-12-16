@@ -1,0 +1,29 @@
+{
+  "model": "yolo11n.pt",
+  "dataset": "BDD100K subset (seed 42)",
+  "data_yaml": "/home/hatch/workspace/datasets/bdd100k_subset/data.yaml",
+  "epochs": 3,
+  "imgsz": 416,
+  "batch": 8,
+  "device": "cpu",
+  "train_seconds": 1259.5,
+  "precision": 0.5274236574651204,
+  "recall": 0.1992310575148316,
+  "f1": 0.28921348989806067,
+  "map50": 0.18489985437918358,
+  "map50_95": 0.10492720538703174,
+  "classes": [
+    "person",
+    "rider",
+    "car",
+    "truck",
+    "bus",
+    "train",
+    "motor",
+    "bike",
+    "traffic light",
+    "traffic sign"
+  ],
+  "best_pt": "runs/detect/runs/train/bdd100k_baseline_subset/weights/best.pt",
+  "note": "Subset baseline smoke training on CPU, NOT full 70,000-image training. Full training: GPU notebook."
+}
