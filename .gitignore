@@ -1,0 +1,31 @@
+# Python & virtual environments
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+
+# Secrets & credentials
+.env
+kaggle.json
+
+# Datasets, raw video footage & outputs
+datasets/
+data/
+runs/
+*.mp4
+*.avi
+*.mov
+*.zip
+
+# Model weights (remove a line if the file is under 100 MB and you want it tracked)
+*.pt
+*.pth
+*.onnx
+*.pkl
+*.joblib
+
+# IDE / OS files
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
