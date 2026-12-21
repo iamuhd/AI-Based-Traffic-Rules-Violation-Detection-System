@@ -5,5 +5,5 @@
 ultralytics>=8.3.0
 opencv-python>=4.8.0
 PyYAML>=6.0
-huggingface_hub>=0.24  # only for prepare_bdd100k.py --source huggingface
-kaggle>=1.6  # Kaggle API, for setup_kaggle_api.py dataset download
+huggingface_hub>=0.24  # only for scripts.prepare_bdd100k --source huggingface
+kaggle>=1.6  # Kaggle API, for scripts.setup_kaggle_api dataset download

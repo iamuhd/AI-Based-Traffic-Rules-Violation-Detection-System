@@ -22,7 +22,7 @@ the evidence logger are my teammates' tasks, not part of this module.
 - **10 classes:** person, rider, car, truck, bus, train, motor, bike,
   traffic light, traffic sign
 - Labels converted from BDD100K JSON `box2d` to YOLO txt format by
-  `prepare_bdd100k.py`; lane/drivable-area polygons dropped.
+  `scripts/prepare_bdd100k.py`; lane/drivable-area polygons dropped.
 - **No helmet class in BDD100K.** Helmet will be annotated later if
   needed (team decision).
 
@@ -31,8 +31,9 @@ the evidence logger are my teammates' tasks, not part of this module.
 **YOLO11n** (nano) — lightweight variant per PRD (near real-time target,
 limited GPU). Configurable to YOLO11s/YOLOv8n from the CLI.
 
-**Trained model file:** `Task3_BDD100K_baseline_best.pt` (also in
-`outputs/bdd100k_baseline_best.pt` inside the ZIP).
+The subset smoke-training script writes its model copy to
+`outputs/models/bdd100k_subset_baseline/best.pt`. Model weights are not
+included in the repository by default.
 
 ## Baseline result (actual, measured)
 
@@ -48,14 +49,14 @@ pipeline end to end: 2,000 train images + 500 test images (seed 42),
 | mAP@0.5 | 0.185 |
 | mAP@0.5:0.95 | 0.105 |
 
-Sample annotated predictions: `outputs/sample_predictions/`.
-Full metrics JSON: `outputs/baseline_metrics.json`.
+Sample annotated predictions: `outputs/predictions/bdd100k_subset_baseline/`.
+Full metrics JSON: `outputs/evaluation/bdd100k_subset_baseline/metrics.json`.
 
 ## Honest limits
 
 - This is a **subset baseline**, not full 70,000-image training.
   Full training script/notebook for Colab/Kaggle GPU is included
-  (`BDD100K_full_training.ipynb`: 50 epochs, imgsz 640, batch 16).
+  (`notebooks/bdd100k_full_training.ipynb`: 50 epochs, imgsz 640, batch 16).
 - Helmet is not in BDD100K; it needs separate annotation later.
 - `train` class (rail vehicle) is extremely rare in BDD100K, so its
   per-class score is unreliable.
@@ -64,12 +65,12 @@ Full metrics JSON: `outputs/baseline_metrics.json`.
 
 ```bash
 pip install -r requirements.txt
-python prepare_bdd100k.py --output datasets/bdd100k        # download + split train/test
-python check_dataset.py --data datasets/bdd100k/data.yaml  # verify dataset
-python make_baseline_subset.py --dataset datasets/bdd100k  # CPU subset
-python train_baseline.py --data datasets/bdd100k_subset/data.yaml
-python predict.py --weights outputs/bdd100k_baseline_best.pt --source path/to/image.jpg
-python -m unittest discover -s tests -v                    # 16 tests
+python -m scripts.prepare_bdd100k --output datasets/bdd100k
+python -m scripts.check_dataset --data datasets/bdd100k/data.yaml
+python -m scripts.create_baseline_subset --dataset datasets/bdd100k
+python -m scripts.train_subset_baseline --data datasets/bdd100k_subset/data.yaml
+python -m scripts.predict --weights path/to/best.pt --source path/to/image.jpg
+python -m unittest discover -s tests -v                    # 30 tests
 ```
 
 ## Likely questions from sir

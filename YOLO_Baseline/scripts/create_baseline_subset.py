@@ -1,7 +1,7 @@
 """Make a deterministic small subset for CPU baseline smoke training.
 
 Full BDD100K training belongs on a GPU (Colab/Kaggle, see
-BDD100K_full_training.ipynb). This subset exists so the whole pipeline
+notebooks/bdd100k_full_training.ipynb). This subset exists so the whole pipeline
 (train -> validate -> predict) can be proven working on a CPU tonight.
 It does NOT modify the full train/test split.
 """

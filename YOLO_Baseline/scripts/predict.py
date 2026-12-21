@@ -4,8 +4,8 @@ Saves annotated images plus detections.json (boxes, confidence, timing/FPS).
 Video/webcam capture is Task 1; this script is for baseline image testing.
 
 Examples:
-    python predict.py --source path/to/image.jpg
-    python predict.py --weights runs/train/dataset1_baseline/weights/best.pt \
+    python -m scripts.predict --source path/to/image.jpg
+    python -m scripts.predict --weights runs/train/dataset1_baseline/weights/best.pt \
         --source path/to/images_folder --conf 0.35
 """
 

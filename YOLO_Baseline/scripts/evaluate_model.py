@@ -5,7 +5,7 @@ saves them to outputs/. This is the Task 3 baseline measurement only; the
 final evaluation report and evidence logger are Task 7.
 
 Example:
-    python validate.py --weights runs/train/dataset1_baseline/weights/best.pt \
+    python -m scripts.evaluate_model --weights runs/train/dataset1_baseline/weights/best.pt \
         --dataset dataset1 --split test
 """
 
@@ -41,7 +41,11 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--batch", type=int, default=16)
     parser.add_argument("--device", default=None,
                         help="e.g. 0 for first GPU, cpu for CPU. Default: auto.")
-    parser.add_argument("--out-dir", default=str(PROJECT_ROOT / "outputs"))
+    parser.add_argument(
+        "--out-dir",
+        default=None,
+        help="Output folder (default: outputs/evaluation/<dataset>_<split>).",
+    )
     return parser.parse_args()
 
 
@@ -92,7 +96,7 @@ def main() -> int:
     if not weights.is_file():
         print(
             f"Weights not found: {weights}\n"
-            "Train first:  python train.py --dataset "
+            "Train first:  python -m scripts.train --dataset "
             f"{args.dataset}\n"
             "or pass --weights path/to/best.pt"
         )
@@ -134,14 +138,23 @@ def main() -> int:
         )
         return 3
 
+    out_dir = (
+        Path(args.out_dir)
+        if args.out_dir
+        else PROJECT_ROOT / "outputs" / "evaluation"
+        / f"{args.dataset}_{args.split}"
+    )
+    out_dir.mkdir(parents=True, exist_ok=True)
+
     model = YOLO(str(weights))
     val_kwargs = {
         "data": str(data_yaml),
         "split": args.split,
         "imgsz": args.imgsz,
         "batch": args.batch,
-        "project": "runs/val",
-        "name": f"{args.dataset}_{args.split}",
+        "project": str(out_dir.parent),
+        "name": out_dir.name,
+        "exist_ok": True,
     }
     if args.device is not None:
         val_kwargs["device"] = args.device
@@ -157,10 +170,8 @@ def main() -> int:
         "class_names": report.class_names,
         **metrics,
     }
-    out_dir = Path(args.out_dir)
-    out_dir.mkdir(parents=True, exist_ok=True)
-    json_path = out_dir / f"metrics_{args.dataset}_{args.split}.json"
-    csv_path = out_dir / f"metrics_{args.dataset}_{args.split}.csv"
+    json_path = out_dir / "metrics.json"
+    csv_path = out_dir / "metrics.csv"
     json_path.write_text(json.dumps(record, indent=2), encoding="utf-8")
     with csv_path.open("w", newline="", encoding="utf-8") as handle:
         writer = csv.writer(handle)

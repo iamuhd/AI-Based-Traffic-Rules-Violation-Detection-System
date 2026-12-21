@@ -1,4 +1,4 @@
-"""Tests for setup_kaggle_api.py (fake token only, never a real secret)."""
+"""Tests for scripts.setup_kaggle_api (fake token only, never a real secret)."""
 
 import io
 import json
@@ -12,8 +12,8 @@ from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-import setup_kaggle_api as kaggle_setup
-from setup_kaggle_api import (
+from scripts import setup_kaggle_api as kaggle_setup
+from scripts.setup_kaggle_api import (
     DEFAULT_DATASET,
     KaggleSetupError,
     build_download_command,

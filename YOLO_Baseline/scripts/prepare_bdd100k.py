@@ -353,7 +353,7 @@ def main(argv: list[str] | None = None) -> int:
     print(f"[done] split ready at {output} "
           f"(train {summary['train']['images']:,}, "
           f"test {summary['test']['images']:,}, overlap 0)")
-    print("Next: python check_dataset.py --data "
+    print("Next: python -m scripts.check_dataset --data "
           f"{output / 'data.yaml'}")
     return 0
 

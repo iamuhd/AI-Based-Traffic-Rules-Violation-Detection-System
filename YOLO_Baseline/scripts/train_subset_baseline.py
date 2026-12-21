@@ -1,12 +1,13 @@
 """CPU baseline smoke training on a BDD100K subset (Task 3).
 
-Trains YOLO11n on the deterministic subset (see make_baseline_subset.py),
+Trains YOLO11n on the deterministic subset
+(see scripts/create_baseline_subset.py),
 validates on the held-out test subset, saves 4 annotated sample
 predictions, metrics JSON, and a copy of best.pt into outputs/.
 
 This is a subset baseline to prove the pipeline tonight. Full-dataset
 training (70,000 train images) belongs on a GPU:
-see BDD100K_full_training.ipynb.
+see notebooks/bdd100k_full_training.ipynb.
 """
 
 from __future__ import annotations
@@ -36,11 +37,18 @@ def main() -> int:
     data = Path(args.data)
     if not data.is_file():
         print(f"data.yaml not found: {data}. "
-              "Run prepare_bdd100k.py + make_baseline_subset.py first.")
+              "Run scripts/prepare_bdd100k.py + "
+              "scripts/create_baseline_subset.py first.")
         return 2
 
-    outputs = Path(__file__).resolve().parent / "outputs"
-    outputs.mkdir(exist_ok=True)
+    project_root = Path(__file__).resolve().parents[1]
+    outputs = project_root / "outputs"
+    evaluation_dir = outputs / "evaluation" / "bdd100k_subset_baseline"
+    predictions_dir = outputs / "predictions" / "bdd100k_subset_baseline"
+    model_dir = outputs / "models" / "bdd100k_subset_baseline"
+    evaluation_dir.mkdir(parents=True, exist_ok=True)
+    predictions_dir.mkdir(parents=True, exist_ok=True)
+    model_dir.mkdir(parents=True, exist_ok=True)
 
     model = YOLO(args.model)
     start = time.time()
@@ -91,9 +99,9 @@ def main() -> int:
         "note": "Subset baseline smoke training on CPU, NOT full "
                 "70,000-image training. Full training: GPU notebook.",
     }
-    (outputs / "baseline_metrics.json").write_text(
+    (evaluation_dir / "metrics.json").write_text(
         json.dumps(metrics, indent=2), encoding="utf-8")
-    shutil.copy2(best, outputs / "bdd100k_baseline_best.pt")
+    shutil.copy2(best, model_dir / "best.pt")
     print(json.dumps(metrics, indent=2))
 
     # 4 annotated sample predictions from the test subset.
@@ -101,8 +109,6 @@ def main() -> int:
     cfg = yaml.safe_load(data.read_text(encoding="utf-8"))
     test_images = Path(cfg["path"]) / cfg["test"]
     samples = sorted(test_images.glob("*.jpg"))[:4]
-    sample_dir = outputs / "sample_predictions"
-    sample_dir.mkdir(exist_ok=True)
     if samples:
         results = trained.predict(
             source=[str(s) for s in samples], conf=0.25,
@@ -110,7 +116,7 @@ def main() -> int:
         )
         for sample, result in zip(samples, results):
             annotated = result.plot()
-            out_path = sample_dir / f"pred_{sample.name}"
+            out_path = predictions_dir / f"pred_{sample.name}"
             try:
                 import cv2
                 cv2.imwrite(str(out_path), annotated)
@@ -118,8 +124,8 @@ def main() -> int:
                 result.save(filename=str(out_path))
             print(f"sample: {out_path} "
                   f"({len(result.boxes)} detections)")
-    print(f"Metrics: {outputs / 'baseline_metrics.json'}")
-    print(f"Model copy: {outputs / 'bdd100k_baseline_best.pt'}")
+    print(f"Metrics: {evaluation_dir / 'metrics.json'}")
+    print(f"Model copy: {model_dir / 'best.pt'}")
     return 0
 
 

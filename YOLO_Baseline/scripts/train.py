@@ -4,10 +4,10 @@ The dataset is checked first; training stops cleanly (no traceback) if the
 dataset is still the empty placeholder or its labels are invalid.
 
 Examples:
-    python train.py --dataset dataset1
-    python train.py --dataset dataset1 --model yolo11s.pt --epochs 80
-    python train.py --data path/to/data.yaml --device 0
-    python train.py --dataset dataset2        # later, once dataset2 exists
+    python -m scripts.train --dataset dataset1
+    python -m scripts.train --dataset dataset1 --model yolo11s.pt --epochs 80
+    python -m scripts.train --data path/to/data.yaml --device 0
+    python -m scripts.train --dataset dataset2  # later, once dataset2 exists
 """
 
 from __future__ import annotations
@@ -66,7 +66,7 @@ def main() -> int:
     if not report.ok:
         print(
             "\nTraining not started. Add/fix the dataset first, then run: "
-            f"python check_dataset.py --dataset {args.dataset}"
+            f"python -m scripts.check_dataset --dataset {args.dataset}"
         )
         return 2
 
@@ -111,7 +111,7 @@ def main() -> int:
     best = Path("runs/train") / run_name / "weights" / "best.pt"
     print(f"\nDone. Best weights: {best}")
     print(
-        "Next: python validate.py "
+        "Next: python -m scripts.evaluate_model "
         f"--weights {best} --dataset {args.dataset} --split test"
     )
     return 0

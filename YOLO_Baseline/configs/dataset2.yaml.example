@@ -5,8 +5,8 @@
 #   2. If it already contains a data.yaml, use that one - it is the truth.
 #   3. Otherwise copy this file to datasets/dataset2/data.yaml and fix the
 #      paths AND the class names to match its annotation exactly.
-#   4. Then: python check_dataset.py --dataset dataset2
-#            python train.py --dataset dataset2
+#   4. Then: python -m scripts.check_dataset --dataset dataset2
+#            python -m scripts.train --dataset dataset2
 #
 # Class names below are EXAMPLES from PRD FR-03 and must be confirmed
 # against dataset2's real annotation before any training.

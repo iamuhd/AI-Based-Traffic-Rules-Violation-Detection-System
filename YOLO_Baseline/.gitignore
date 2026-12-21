@@ -10,7 +10,8 @@ datasets/bdd100k_subset/
 # Training / prediction outputs and weights
 runs/
 outputs/*
-!outputs/.gitkeep
+!outputs/evaluation/
+!outputs/predictions/
 *.pt
 configs/generated_*.yaml
 

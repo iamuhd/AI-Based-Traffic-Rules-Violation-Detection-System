@@ -1,10 +1,10 @@
 """Check a YOLO dataset before training (Task 3).
 
 Examples:
-    python check_dataset.py --dataset dataset1
-    python check_dataset.py --dataset dataset2
-    python check_dataset.py --data path/to/data.yaml
-    python check_dataset.py --root path/to/dataset --write-yaml
+    python -m scripts.check_dataset --dataset dataset1
+    python -m scripts.check_dataset --dataset dataset2
+    python -m scripts.check_dataset --data path/to/data.yaml
+    python -m scripts.check_dataset --root path/to/dataset --write-yaml
 """
 
 from __future__ import annotations

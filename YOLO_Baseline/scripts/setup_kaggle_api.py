@@ -4,8 +4,8 @@ One-time manual step (only you can do this): log in to kaggle.com,
 open Settings -> API -> Create New Token. A file named kaggle.json
 downloads to your computer. Then run:
 
-    python setup_kaggle_api.py              # find + install token, test API
-    python setup_kaggle_api.py --download   # also download BDD100K (YOLO)
+    python -m scripts.setup_kaggle_api              # find + install token, test API
+    python -m scripts.setup_kaggle_api --download   # also download BDD100K (YOLO)
 
 This script finds kaggle.json (Downloads folder, current folder, or
 --token path), checks it, copies it to ~/.kaggle/kaggle.json, and
@@ -56,7 +56,7 @@ def find_token(
             return path
         raise KaggleSetupError(
             f"Token file nahi mili: {path}\n"
-            "Sahi path do, maslan: python setup_kaggle_api.py --token "
+            "Sahi path do, maslan: python -m scripts.setup_kaggle_api --token "
             "C:\\Users\\YourName\\Downloads\\kaggle.json"
         )
     for path in candidate_token_paths(home, cwd):
@@ -67,7 +67,7 @@ def find_token(
         "  1. kaggle.com par login karo\n"
         "  2. Profile picture -> Settings -> API -> Create New Token\n"
         "  3. kaggle.json file download ho jayegi (Downloads folder mein)\n"
-        "  4. Phir dobara chalao: python setup_kaggle_api.py\n"
+        "  4. Phir dobara chalao: python -m scripts.setup_kaggle_api\n"
         "Note: kaggle.json password jaisi hai. Kisi ko mat bhejna, "
         "chat mein mat dalna, GitHub par mat charhana."
     )
@@ -152,7 +152,7 @@ def test_api(search: str = DEFAULT_SEARCH, runner=subprocess.run) -> bool:
         raise KaggleSetupError(
             "kaggle package install nahi hai. Pehle ye chalao:\n"
             "  pip install -r requirements.txt\n"
-            "Phir dobara: python setup_kaggle_api.py"
+            "Phir dobara: python -m scripts.setup_kaggle_api"
         )
     result = _run([cli, "datasets", "list", "-s", search], runner)
     if result.returncode != 0:
@@ -247,7 +247,7 @@ def main(argv: list[str] | None = None) -> int:
             print("Note: kaggle package abhi install nahi hai. Ye chalao:")
             print("  pip install -r requirements.txt")
             if not args.skip_test or args.download:
-                print("Phir dobara: python setup_kaggle_api.py")
+                print("Phir dobara: python -m scripts.setup_kaggle_api")
                 return 1
             return 0
         if not args.skip_test:

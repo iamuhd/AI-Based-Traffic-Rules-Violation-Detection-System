@@ -7,7 +7,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from prepare_bdd100k import CLASSES, convert_objects
+from scripts.prepare_bdd100k import CLASSES, convert_objects
 from task3_yolo.dataset_check import check_dataset
 
 
