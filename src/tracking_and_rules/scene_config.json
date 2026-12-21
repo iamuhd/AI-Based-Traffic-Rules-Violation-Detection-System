@@ -1,0 +1,127 @@
+{
+  "default_scene": "intersection_cam_01",
+  "scenes": {
+    "intersection_cam_01": {
+      "description": "4-way urban intersection camera (default 1280x720 reference frame)",
+      "scene_version": 1,
+      "reference_resolution": [1280, 720],
+      "traffic_light_state": "RED",
+      "traffic_light_roi": [600, 40, 680, 150],
+      "stop_lines": [
+        {
+          "id": "stop_line_southbound",
+          "p1": [220, 480],
+          "p2": [640, 480],
+          "crossing_direction": [0.0, 1.0],
+          "active_on_signal": ["RED"]
+        }
+      ],
+      "lanes": [
+        {
+          "id": "lane_southbound_left",
+          "name": "Southbound Lane 1",
+          "polygon": [
+            [220, 180],
+            [430, 180],
+            [430, 680],
+            [220, 680]
+          ],
+          "allowed_direction": [0.0, 1.0],
+          "wrong_way_angle_threshold_deg": 110.0,
+          "min_displacement_px": 15.0
+        },
+        {
+          "id": "lane_southbound_right",
+          "name": "Southbound Lane 2",
+          "polygon": [
+            [430, 180],
+            [640, 180],
+            [640, 680],
+            [430, 680]
+          ],
+          "allowed_direction": [0.0, 1.0],
+          "wrong_way_angle_threshold_deg": 110.0,
+          "min_displacement_px": 15.0
+        },
+        {
+          "id": "lane_northbound",
+          "name": "Northbound Lane",
+          "polygon": [
+            [660, 180],
+            [1020, 180],
+            [1020, 680],
+            [660, 680]
+          ],
+          "allowed_direction": [0.0, -1.0],
+          "wrong_way_angle_threshold_deg": 110.0,
+          "min_displacement_px": 15.0
+        }
+      ],
+      "restricted_zones": [
+        {
+          "id": "solid_divider_median",
+          "name": "Center Solid Divider / No-Entry Median",
+          "violation_type": "LANE_BOUNDARY_VIOLATION",
+          "polygon": [
+            [635, 180],
+            [665, 180],
+            [665, 680],
+            [635, 680]
+          ],
+          "min_iou_or_overlap_ratio": 0.15,
+          "min_dwell_frames": 1
+        },
+        {
+          "id": "stop_box_keep_clear",
+          "name": "Crosswalk / Stop-Box Keep-Clear Zone",
+          "violation_type": "STOP_LINE_ZONE_VIOLATION",
+          "polygon": [
+            [220, 480],
+            [640, 480],
+            [640, 560],
+            [220, 560]
+          ],
+          "active_on_signal": ["RED"],
+          "min_iou_or_overlap_ratio": 0.2,
+          "min_dwell_frames": 1
+        }
+      ]
+    },
+    "highway_cam_02": {
+      "description": "Two-lane highway merge camera (1280x720)",
+      "scene_version": 1,
+      "reference_resolution": [1280, 720],
+      "traffic_light_state": "GREEN",
+      "stop_lines": [],
+      "lanes": [
+        {
+          "id": "highway_eastbound",
+          "name": "Eastbound Mainline",
+          "polygon": [
+            [60, 220],
+            [1220, 220],
+            [1220, 520],
+            [60, 520]
+          ],
+          "allowed_direction": [1.0, 0.0],
+          "wrong_way_angle_threshold_deg": 105.0,
+          "min_displacement_px": 20.0
+        }
+      ],
+      "restricted_zones": [
+        {
+          "id": "shoulder_no_driving",
+          "name": "Emergency Shoulder",
+          "violation_type": "LANE_BOUNDARY_VIOLATION",
+          "polygon": [
+            [60, 520],
+            [1220, 520],
+            [1220, 640],
+            [60, 640]
+          ],
+          "min_iou_or_overlap_ratio": 0.25
+        }
+      ]
+    }
+  }
+}
