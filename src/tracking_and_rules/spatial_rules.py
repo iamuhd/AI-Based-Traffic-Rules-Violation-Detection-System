@@ -1,8 +1,8 @@
 """Modular spatial violation rules for Task 4 (FR-05, FR-06, FR-07, FR-08, FR-09, FR-16).
 
 This module evaluates tracked objects and detections against per-camera scene
-geometry loaded from ``scene_config.json`` and produces structured
-``ViolationEvent`` payloads ready for Task 7 (evidence logging / alerting).
+geometry loaded from ``scene_config.json`` and produces structured candidate
+events for downstream evidence logging and review.
 """
 
 from __future__ import annotations
@@ -20,6 +20,85 @@ from shapely.geometry import LineString, Point, Polygon, box
 BBox = Tuple[float, float, float, float]  # (x1, y1, x2, y2)
 Point2D = Tuple[float, float]
 RULE_VERSION = "1.0.0"
+VALID_SIGNAL_STATES = frozenset({"RED", "YELLOW", "GREEN"})
+SPATIAL_RULE_CLASS_NAMES = frozenset(
+    {
+        "bicycle",
+        "bike",
+        "bus",
+        "car",
+        "motor",
+        "motorbike",
+        "motorcycle",
+        "moped",
+        "rider",
+        "scooter",
+        "truck",
+        "van",
+        "vehicle",
+    }
+)
+
+
+def _validate_point(point: Point2D, name: str) -> None:
+    if len(point) != 2 or not all(math.isfinite(float(value)) for value in point):
+        raise ValueError(f"{name} must contain two finite coordinates")
+
+
+def _validate_vector(vector: Point2D, name: str) -> None:
+    _validate_point(vector, name)
+    if math.hypot(float(vector[0]), float(vector[1])) <= 1e-8:
+        raise ValueError(f"{name} must not be a zero vector")
+
+
+def _validate_signal_states(states: Sequence[str], name: str) -> None:
+    invalid = [state for state in states if str(state).upper() not in VALID_SIGNAL_STATES]
+    if invalid:
+        raise ValueError(f"{name} contains invalid signal state(s): {invalid}")
+
+
+def _validate_signal_state(state: str) -> str:
+    signal = str(state).strip().upper()
+    if signal not in VALID_SIGNAL_STATES:
+        raise ValueError(
+            f"Invalid traffic-light state {state!r}; expected one of "
+            f"{sorted(VALID_SIGNAL_STATES)}"
+        )
+    return signal
+
+
+def _validate_bbox(bbox: BBox, name: str = "bbox") -> None:
+    if len(bbox) != 4 or not all(math.isfinite(float(value)) for value in bbox):
+        raise ValueError(f"{name} must contain four finite coordinates")
+    x1, y1, x2, y2 = (float(value) for value in bbox)
+    if x1 < 0 or y1 < 0 or x2 <= x1 or y2 <= y1:
+        raise ValueError(f"{name} must have non-negative origin and positive area")
+
+
+def _validate_polygon_coords(coords: Sequence[Point2D], name: str) -> None:
+    if len(coords) < 3:
+        raise ValueError(f"{name} must contain at least three points")
+    for point in coords:
+        _validate_point(point, name)
+    polygon = Polygon(coords)
+    if not polygon.is_valid or polygon.area <= 0:
+        raise ValueError(f"{name} must define a valid polygon with positive area")
+
+
+def _is_spatial_rule_track(track: TrackLike) -> bool:
+    return str(track.class_name).strip().lower() in SPATIAL_RULE_CLASS_NAMES
+
+
+def _validate_track(track: TrackLike) -> None:
+    if int(track.track_id) < 0:
+        raise ValueError("track_id must be non-negative")
+    _validate_bbox(track.bbox, "track bbox")
+    _validate_point(track.center, "track center")
+    for point in track.trajectory:
+        _validate_point(point, "track trajectory point")
+    confidence = float(track.confidence)
+    if not math.isfinite(confidence) or not 0.0 <= confidence <= 1.0:
+        raise ValueError("track confidence must be finite and between 0 and 1")
 
 
 class TrackLike(Protocol):
@@ -44,6 +123,22 @@ class StopLineConfig:
     crossing_direction: Optional[Point2D] = None
     active_on_signal: Tuple[str, ...] = ("RED",)
 
+    def __post_init__(self) -> None:
+        if not self.id.strip():
+            raise ValueError("stop-line id must not be empty")
+        _validate_point(self.p1, f"stop line {self.id!r} p1")
+        _validate_point(self.p2, f"stop line {self.id!r} p2")
+        if self.p1 == self.p2:
+            raise ValueError(f"stop line {self.id!r} must have distinct endpoints")
+        if self.crossing_direction is not None:
+            _validate_vector(self.crossing_direction, f"stop line {self.id!r} crossing_direction")
+        _validate_signal_states(self.active_on_signal, f"stop line {self.id!r} active_on_signal")
+        object.__setattr__(
+            self,
+            "active_on_signal",
+            tuple(str(state).upper() for state in self.active_on_signal),
+        )
+
     @property
     def geometry(self) -> LineString:
         """Return Shapely ``LineString`` for this stop line."""
@@ -60,6 +155,19 @@ class LaneConfig:
     allowed_direction: Point2D
     wrong_way_angle_threshold_deg: float = 110.0
     min_displacement_px: float = 15.0
+
+    def __post_init__(self) -> None:
+        if not self.id.strip():
+            raise ValueError("lane id must not be empty")
+        _validate_polygon_coords(self.polygon_coords, f"lane {self.id!r} polygon")
+        _validate_vector(self.allowed_direction, f"lane {self.id!r} allowed_direction")
+        if (
+            not math.isfinite(self.wrong_way_angle_threshold_deg)
+            or not 0 <= self.wrong_way_angle_threshold_deg <= 180
+        ):
+            raise ValueError(f"lane {self.id!r} wrong_way_angle_threshold_deg must be between 0 and 180")
+        if not math.isfinite(self.min_displacement_px) or self.min_displacement_px < 0:
+            raise ValueError(f"lane {self.id!r} min_displacement_px must be non-negative")
 
     @property
     def polygon(self) -> Polygon:
@@ -78,6 +186,30 @@ class RestrictedZoneConfig:
     min_iou_or_overlap_ratio: float = 0.15
     active_on_signal: Optional[Tuple[str, ...]] = None
     min_dwell_frames: int = 1
+
+    def __post_init__(self) -> None:
+        if not self.id.strip() or not self.violation_type.strip():
+            raise ValueError("restricted-zone id and violation_type must not be empty")
+        _validate_polygon_coords(self.polygon_coords, f"restricted zone {self.id!r} polygon")
+        if (
+            not math.isfinite(self.min_iou_or_overlap_ratio)
+            or not 0 <= self.min_iou_or_overlap_ratio <= 1
+        ):
+            raise ValueError(
+                f"restricted zone {self.id!r} min_iou_or_overlap_ratio must be in [0, 1]"
+            )
+        if self.min_dwell_frames < 1:
+            raise ValueError(f"restricted zone {self.id!r} min_dwell_frames must be >= 1")
+        if self.active_on_signal is not None:
+            _validate_signal_states(
+                self.active_on_signal,
+                f"restricted zone {self.id!r} active_on_signal",
+            )
+            object.__setattr__(
+                self,
+                "active_on_signal",
+                tuple(str(state).upper() for state in self.active_on_signal),
+            )
 
     @property
     def polygon(self) -> Polygon:
@@ -99,10 +231,41 @@ class SceneConfig:
     lanes: List[LaneConfig] = field(default_factory=list)
     restricted_zones: List[RestrictedZoneConfig] = field(default_factory=list)
 
+    def __post_init__(self) -> None:
+        if not self.scene_id.strip():
+            raise ValueError("scene_id must not be empty")
+        width, height = self.reference_resolution
+        if width <= 0 or height <= 0:
+            raise ValueError("reference_resolution dimensions must be positive")
+        if self.scene_version < 1:
+            raise ValueError("scene_version must be positive")
+        self.traffic_light_state = _validate_signal_state(self.traffic_light_state)
+        if self.traffic_light_roi is not None:
+            _validate_bbox(self.traffic_light_roi, "traffic_light_roi")
+            x1, y1, x2, y2 = self.traffic_light_roi
+            if x2 > width or y2 > height:
+                raise ValueError("traffic_light_roi must be within reference_resolution")
+        for line in self.stop_lines:
+            for point in (line.p1, line.p2):
+                self._validate_scene_point(point, f"stop line {line.id!r}")
+        for lane in self.lanes:
+            for point in lane.polygon_coords:
+                self._validate_scene_point(point, f"lane {lane.id!r}")
+        for zone in self.restricted_zones:
+            for point in zone.polygon_coords:
+                self._validate_scene_point(point, f"restricted zone {zone.id!r}")
+
+    def _validate_scene_point(self, point: Point2D, name: str) -> None:
+        width, height = self.reference_resolution
+        if not 0 <= point[0] <= width or not 0 <= point[1] <= height:
+            raise ValueError(f"{name} coordinates must be within reference_resolution")
+
     def scaled_to(self, width: int, height: int) -> "SceneConfig":
         """Return a copy scaled from ``reference_resolution`` to ``(width, height)``."""
+        if width <= 0 or height <= 0:
+            raise ValueError("target frame dimensions must be positive")
         ref_w, ref_h = self.reference_resolution
-        if ref_w <= 0 or ref_h <= 0 or (width == ref_w and height == ref_h):
+        if width == ref_w and height == ref_h:
             return self
 
         sx = width / float(ref_w)
@@ -116,7 +279,11 @@ class SceneConfig:
                 id=sl.id,
                 p1=_scale_pt(sl.p1),
                 p2=_scale_pt(sl.p2),
-                crossing_direction=sl.crossing_direction,
+                crossing_direction=(
+                    (sl.crossing_direction[0] * sx, sl.crossing_direction[1] * sy)
+                    if sl.crossing_direction is not None
+                    else None
+                ),
                 active_on_signal=sl.active_on_signal,
             )
             for sl in self.stop_lines
@@ -126,9 +293,16 @@ class SceneConfig:
                 id=lane.id,
                 name=lane.name,
                 polygon_coords=tuple(_scale_pt(pt) for pt in lane.polygon_coords),
-                allowed_direction=lane.allowed_direction,
+                allowed_direction=(
+                    lane.allowed_direction[0] * sx,
+                    lane.allowed_direction[1] * sy,
+                ),
                 wrong_way_angle_threshold_deg=lane.wrong_way_angle_threshold_deg,
-                min_displacement_px=lane.min_displacement_px * math.hypot(sx, sy) / math.sqrt(2.0),
+                min_displacement_px=(
+                    lane.min_displacement_px
+                    * math.hypot(lane.allowed_direction[0] * sx, lane.allowed_direction[1] * sy)
+                    / math.hypot(lane.allowed_direction[0], lane.allowed_direction[1])
+                ),
             )
             for lane in self.lanes
         ]
@@ -169,7 +343,7 @@ class SceneConfig:
 
 @dataclass
 class ViolationEvent:
-    """Structured violation candidate payload emitted by Task 4 for Task 7 consumers."""
+    """Unconfirmed violation candidate emitted by Task 4 for downstream review."""
 
     violation_type: str
     track_id: int
@@ -188,8 +362,9 @@ class ViolationEvent:
     event_id: str = field(default_factory=lambda: uuid.uuid4().hex[:12])
 
     def to_dict(self) -> Dict[str, Any]:
-        """Serialize event into a JSON-compatible dictionary for Task 7."""
+        """Serialize an unconfirmed candidate for downstream review workflows."""
         data = asdict(self)
+        data["candidate_status"] = "pending_review"
         data["bbox"] = [round(float(v), 2) for v in self.bbox]
         data["center"] = [round(float(v), 2) for v in self.center]
         return data
@@ -351,6 +526,10 @@ def check_stop_line_crossing(
     Returns:
         List of ``ViolationEvent`` instances for each crossed stop line.
     """
+    _validate_track(track)
+    if not _is_spatial_rule_track(track):
+        return []
+    traffic_light_state = _validate_signal_state(traffic_light_state)
     if len(track.trajectory) < 2:
         return []
 
@@ -423,6 +602,9 @@ def check_wrong_way_driving(
     Returns:
         List of ``ViolationEvent`` instances if driving opposite to lane direction.
     """
+    _validate_track(track)
+    if not _is_spatial_rule_track(track):
+        return []
     if len(track.trajectory) < 2:
         return []
 
@@ -505,6 +687,9 @@ def check_polygon_boundary_violation(
     Returns:
         List of ``ViolationEvent`` instances for each violated zone.
     """
+    _validate_track(track)
+    if not _is_spatial_rule_track(track):
+        return []
     x1, y1, x2, y2 = track.bbox
     if x2 <= x1 or y2 <= y1:
         return []
@@ -514,7 +699,7 @@ def check_polygon_boundary_violation(
     if vehicle_area <= 0.0:
         return []
 
-    signal = traffic_light_state.upper()
+    signal = _validate_signal_state(traffic_light_state)
     violations: List[ViolationEvent] = []
 
     for zone in restricted_zones:
@@ -592,6 +777,8 @@ def check_rider_safety_compliance(
     Returns:
         List of ``ViolationEvent`` instances for detected safety violations.
     """
+    for track in tracks:
+        _validate_track(track)
     violations: List[ViolationEvent] = []
 
     persons = [t for t in tracks if t.class_name.lower() in person_classes]
@@ -760,7 +947,7 @@ class SpatialRuleEngine:
 
     def set_traffic_light_state(self, state: str) -> None:
         """Update active signal state (e.g., ``'RED'``, ``'YELLOW'``, ``'GREEN'``)."""
-        self.scene.traffic_light_state = state.strip().upper()
+        self.scene.traffic_light_state = _validate_signal_state(state)
 
     def _required_streak(self, event: ViolationEvent) -> int:
         if event.rule_id in self._zone_dwell_map:
@@ -814,6 +1001,11 @@ class SpatialRuleEngine:
         apply_cooldown: bool = True,
     ) -> List[ViolationEvent]:
         """Run all spatial rules for the current frame and return flagged violations."""
+        if frame_id < 0:
+            raise ValueError("frame_id must be non-negative")
+        if not math.isfinite(timestamp_sec) or timestamp_sec < 0:
+            raise ValueError("timestamp_sec must be finite and non-negative")
+        self.scene.traffic_light_state = _validate_signal_state(self.scene.traffic_light_state)
         candidates: List[ViolationEvent] = []
         signal = self.scene.traffic_light_state
 

@@ -1,11 +1,12 @@
 """Task 4 Evaluation & Benchmark Runner (resources.md Section 4 & Architecture §12).
 
 Evaluates ByteTrack identity stability, per-stage latency/FPS, and spatial
-rule accuracy (TP, FP, FN, Precision, Recall, F1) on:
-  1. Built-in multi-scenario sequential test suite (runs immediately with no
-     external datasets required).
+rule behavior (TP, FP, FN, Precision, Recall, F1) on:
+  1. Built-in synthetic scenarios for behavioral smoke testing (not empirical
+     accuracy evaluation).
   2. Real sequential video files (e.g., UA-DETRAC / BDD100K / local project
-     footage) with pretrained or Task 3 YOLO weights.
+     footage) with pretrained or Task 3 YOLO weights for timing and tracking
+     summaries. Accuracy requires separate labeled ground truth.
 
 Outputs a JSON metrics report (default ``outputs/task4_eval_metrics.json``).
 """
@@ -40,6 +41,8 @@ class ScenarioResult:
     gt_identities: int
     observed_track_ids: int
     id_switches: int
+    gt_identity_observations: int
+    matched_gt_identity_observations: int
     avg_track_ms: float
     avg_rule_ms: float
 
@@ -78,7 +81,10 @@ def _build_benchmark_scenarios() -> List[Dict[str, Any]]:
             "signal": "RED",
             "require_explicit_ppe": False,
             "frames": frames_red_runner,
-            "expected": {"RED_LIGHT_VIOLATION", "STOP_LINE_ZONE_VIOLATION"},
+            "expected": {
+                ("RED_LIGHT_VIOLATION", "gt_red_car"),
+                ("STOP_LINE_ZONE_VIOLATION", "gt_red_car"),
+            },
         }
     )
 
@@ -106,7 +112,7 @@ def _build_benchmark_scenarios() -> List[Dict[str, Any]]:
             "signal": "GREEN",
             "require_explicit_ppe": False,
             "frames": frames_wrong_way,
-            "expected": {"WRONG_WAY_DRIVING"},
+            "expected": {("WRONG_WAY_DRIVING", "gt_ww_car")},
         }
     )
 
@@ -141,7 +147,7 @@ def _build_benchmark_scenarios() -> List[Dict[str, Any]]:
             "signal": "GREEN",
             "require_explicit_ppe": False,
             "frames": frames_median,
-            "expected": {"LANE_BOUNDARY_VIOLATION"},
+            "expected": {("LANE_BOUNDARY_VIOLATION", "gt_med_car")},
         }
     )
 
@@ -161,7 +167,7 @@ def _build_benchmark_scenarios() -> List[Dict[str, Any]]:
             "signal": "GREEN",
             "require_explicit_ppe": True,
             "frames": frames_no_helmet,
-            "expected": {"NO_HELMET_VIOLATION"},
+            "expected": {("NO_HELMET_VIOLATION", "gt_rider")},
         }
     )
 
@@ -195,29 +201,34 @@ def _match_track_id_switches(
     gt_items: Sequence[Tuple[str, Detection]],
     tracked: Sequence[Any],
     gt_last_tid: Dict[str, int],
-) -> Tuple[int, Set[int]]:
-    """Associate ground-truth boxes to ByteTrack IDs by nearest center and count switches."""
+) -> Tuple[int, Set[int], Dict[str, int]]:
+    """Make one-to-one center matches and count identity changes across frames."""
     switches = 0
     seen_tids: Set[int] = set()
+    candidates: List[Tuple[float, str, int]] = []
     for gt_key, det in gt_items:
         gx = (det.bbox[0] + det.bbox[2]) * 0.5
         gy = (det.bbox[1] + det.bbox[3]) * 0.5
-        best_tid: Optional[int] = None
-        best_dist = 40.0  # px match threshold
         for tr in tracked:
             if tr.class_name != det.class_name:
                 continue
             dist = float(np.hypot(tr.center[0] - gx, tr.center[1] - gy))
-            if dist < best_dist:
-                best_dist = dist
-                best_tid = tr.track_id
-        if best_tid is not None:
-            seen_tids.add(best_tid)
-            prev_tid = gt_last_tid.get(gt_key)
-            if prev_tid is not None and prev_tid != best_tid:
-                switches += 1
-            gt_last_tid[gt_key] = best_tid
-    return switches, seen_tids
+            if dist < 40.0:
+                candidates.append((dist, gt_key, tr.track_id))
+
+    gt_to_tid: Dict[str, int] = {}
+    assigned_tids: Set[int] = set()
+    for _, gt_key, track_id in sorted(candidates):
+        if gt_key in gt_to_tid or track_id in assigned_tids:
+            continue
+        gt_to_tid[gt_key] = track_id
+        assigned_tids.add(track_id)
+        seen_tids.add(track_id)
+        prev_tid = gt_last_tid.get(gt_key)
+        if prev_tid is not None and prev_tid != track_id:
+            switches += 1
+        gt_last_tid[gt_key] = track_id
+    return switches, seen_tids, gt_to_tid
 
 
 def run_benchmark(
@@ -235,6 +246,8 @@ def run_benchmark(
     total_frames = 0
     total_track_s = 0.0
     total_rule_s = 0.0
+    total_identity_matches = 0
+    total_gt_identity_observations = 0
 
     for sc in scenarios:
         scene = load_scene_config(config_path=config_path, scene_id=scene_id)
@@ -247,17 +260,20 @@ def run_benchmark(
             require_explicit_ppe=bool(sc["require_explicit_ppe"]),
         )
 
-        detected_types: Set[str] = set()
+        detected_events: Set[Tuple[str, str]] = set()
         gt_last_tid: Dict[str, int] = {}
         observed_tids: Set[int] = set()
         sc_switches = 0
         sc_track_s = 0.0
         sc_rule_s = 0.0
         gt_keys: Set[str] = set()
+        sc_identity_matches = 0
+        sc_gt_identity_observations = 0
 
         for frame_id, frame_items in enumerate(sc["frames"]):
             for k, _ in frame_items:
                 gt_keys.add(k)
+            sc_gt_identity_observations += len(frame_items)
             dets = [d for _, d in frame_items]
 
             t0 = time.perf_counter()
@@ -269,16 +285,21 @@ def run_benchmark(
             sc_track_s += (t1 - t0)
             sc_rule_s += (t2 - t1)
 
-            sw, frame_tids = _match_track_id_switches(frame_items, tracks, gt_last_tid)
+            sw, frame_tids, gt_to_tid = _match_track_id_switches(frame_items, tracks, gt_last_tid)
             sc_switches += sw
             observed_tids.update(frame_tids)
+            sc_identity_matches += len(gt_to_tid)
+            tid_to_gt = {track_id: gt_key for gt_key, track_id in gt_to_tid.items()}
             for ev in events:
-                detected_types.add(ev.violation_type)
+                gt_key = tid_to_gt.get(ev.track_id)
+                if gt_key is None:
+                    gt_key = f"unmatched-track-{ev.track_id}-frame-{frame_id}"
+                detected_events.add((ev.violation_type, gt_key))
 
-        expected: Set[str] = sc["expected"]
-        tp = len(detected_types & expected)
-        fp = len(detected_types - expected)
-        fn = len(expected - detected_types)
+        expected: Set[Tuple[str, str]] = sc["expected"]
+        tp = len(detected_events & expected)
+        fp = len(detected_events - expected)
+        fn = len(expected - detected_events)
 
         n_frames = len(sc["frames"])
         total_tp += tp
@@ -288,19 +309,23 @@ def run_benchmark(
         total_frames += n_frames
         total_track_s += sc_track_s
         total_rule_s += sc_rule_s
+        total_identity_matches += sc_identity_matches
+        total_gt_identity_observations += sc_gt_identity_observations
 
         results.append(
             ScenarioResult(
                 name=sc["name"],
                 frames=n_frames,
-                expected_violations=sorted(expected),
-                detected_violations=sorted(detected_types),
+                expected_violations=sorted(f"{kind}@{gt_key}" for kind, gt_key in expected),
+                detected_violations=sorted(f"{kind}@{gt_key}" for kind, gt_key in detected_events),
                 true_positives=tp,
                 false_positives=fp,
                 false_negatives=fn,
                 gt_identities=len(gt_keys),
                 observed_track_ids=len(observed_tids),
                 id_switches=sc_switches,
+                gt_identity_observations=sc_gt_identity_observations,
+                matched_gt_identity_observations=sc_identity_matches,
                 avg_track_ms=round((sc_track_s / n_frames) * 1000.0, 3),
                 avg_rule_ms=round((sc_rule_s / n_frames) * 1000.0, 3),
             )
@@ -313,6 +338,8 @@ def run_benchmark(
 
     report = {
         "mode": "benchmark",
+        "evaluation_scope": "synthetic_behavioral_benchmark_only",
+        "data_source": "Generated synthetic detections; not a real-world accuracy evaluation.",
         "scene_id": scene_id,
         "total_scenarios": len(results),
         "total_frames": total_frames,
@@ -324,6 +351,16 @@ def run_benchmark(
             "recall": round(recall, 4),
             "f1": round(f1, 4),
             "total_id_switches": total_switches,
+            "matched_gt_identity_observations": total_identity_matches,
+            "gt_identity_observations": total_gt_identity_observations,
+            "unmatched_gt_identity_observations": (
+                total_gt_identity_observations - total_identity_matches
+            ),
+            "identity_match_rate": round(
+                total_identity_matches / total_gt_identity_observations, 4
+            )
+            if total_gt_identity_observations
+            else 1.0,
             "avg_track_ms": round((total_track_s / max(1, total_frames)) * 1000.0, 3),
             "avg_rule_ms": round((total_rule_s / max(1, total_frames)) * 1000.0, 3),
             "task4_fps": round(total_frames / total_time, 1) if total_time > 0 else 0.0,

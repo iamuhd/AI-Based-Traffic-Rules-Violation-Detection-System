@@ -16,6 +16,7 @@ Supports two integration modes with Task 3 (Object Detection):
 from __future__ import annotations
 
 import inspect
+import math
 from collections import deque
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -49,6 +50,20 @@ class Detection:
     confidence: float
     class_id: int
     class_name: str = ""
+
+    def __post_init__(self) -> None:
+        if self.class_id < 0:
+            raise ValueError("class_id must be non-negative")
+        if len(self.bbox) != 4 or not all(
+            math.isfinite(float(value)) for value in self.bbox
+        ):
+            raise ValueError("bbox must contain four finite coordinates")
+        x1, y1, x2, y2 = (float(value) for value in self.bbox)
+        if x1 < 0 or y1 < 0 or x2 <= x1 or y2 <= y1:
+            raise ValueError("bbox must have non-negative origin and positive area")
+        confidence = float(self.confidence)
+        if not math.isfinite(confidence) or not 0.0 <= confidence <= 1.0:
+            raise ValueError("confidence must be finite and between 0 and 1")
 
     @property
     def xyxy(self) -> BBox:
@@ -171,6 +186,17 @@ def _bbox_center(bbox: BBox) -> Point2D:
     return ((bbox[0] + bbox[2]) * 0.5, (bbox[1] + bbox[3]) * 0.5)
 
 
+def _validate_frame(frame: np.ndarray) -> None:
+    if (
+        not isinstance(frame, np.ndarray)
+        or frame.ndim != 3
+        or frame.shape[2] != 3
+    ):
+        raise ValueError("frame must be a non-empty BGR image with shape (height, width, 3)")
+    if frame.shape[0] <= 0 or frame.shape[1] <= 0:
+        raise ValueError("frame dimensions must be positive")
+
+
 class VehicleTracker:
     """ByteTrack multi-object tracker maintaining last-N trajectories per ID (FR-04).
 
@@ -204,6 +230,14 @@ class VehicleTracker:
     ) -> None:
         if max_trajectory_len < 1:
             raise ValueError("max_trajectory_len must be >= 1")
+        if not 0.0 <= conf_threshold <= 1.0:
+            raise ValueError("conf_threshold must be between 0 and 1")
+        if not 0.0 <= iou_threshold <= 1.0:
+            raise ValueError("iou_threshold must be between 0 and 1")
+        if stale_track_ttl_frames < 0:
+            raise ValueError("stale_track_ttl_frames must be non-negative")
+        if classes is not None and any(class_id < 0 for class_id in classes):
+            raise ValueError("class IDs must be non-negative")
 
         self.model_path = str(model_path) if model_path is not None else None
         self.tracker_config = tracker_config
@@ -335,6 +369,7 @@ class VehicleTracker:
         Returns:
             List of ``TrackedObject`` instances for all tracked detections in ``frame``.
         """
+        _validate_frame(frame)
         if frame_id is None:
             frame_id = self._frame_counter
         self._frame_counter = frame_id + 1
@@ -406,6 +441,10 @@ class VehicleTracker:
             List of ``TrackedObject`` instances with persistent ``track_id`` and
             updated center-point trajectories.
         """
+        if frame is not None:
+            _validate_frame(frame)
+        if frame_rate <= 0:
+            raise ValueError("frame_rate must be positive")
         if frame_id is None:
             frame_id = self._frame_counter
         self._frame_counter = frame_id + 1

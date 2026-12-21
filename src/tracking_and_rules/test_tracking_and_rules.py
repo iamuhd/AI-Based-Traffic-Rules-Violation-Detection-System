@@ -6,6 +6,7 @@ import sys
 from pathlib import Path
 
 import numpy as np
+import pytest
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
 if str(PROJECT_ROOT) not in sys.path:
@@ -13,7 +14,10 @@ if str(PROJECT_ROOT) not in sys.path:
 
 from src.tracking_and_rules import (  # noqa: E402
     Detection,
+    LaneConfig,
+    SceneConfig,
     SpatialRuleEngine,
+    StopLineConfig,
     TrackedObject,
     VehicleTracker,
     check_polygon_boundary_violation,
@@ -36,6 +40,55 @@ def test_load_scene_config_and_scaling():
     assert scaled.reference_resolution == (640, 360)
     assert scaled.stop_lines[0].p1 == (110.0, 240.0)
     assert scaled.stop_lines[0].p2 == (320.0, 240.0)
+
+    diagonal = SceneConfig(
+        scene_id="diagonal",
+        description="",
+        reference_resolution=(100, 100),
+        stop_lines=[
+            StopLineConfig(
+                id="diagonal_line",
+                p1=(10.0, 50.0),
+                p2=(90.0, 50.0),
+                crossing_direction=(1.0, 1.0),
+            )
+        ],
+        lanes=[
+            LaneConfig(
+                id="diagonal_lane",
+                name="Diagonal",
+                polygon_coords=((0.0, 0.0), (100.0, 0.0), (100.0, 100.0), (0.0, 100.0)),
+                allowed_direction=(1.0, 1.0),
+            )
+        ],
+    ).scaled_to(200, 100)
+    assert diagonal.lanes[0].allowed_direction == (2.0, 1.0)
+    assert diagonal.stop_lines[0].crossing_direction == (2.0, 1.0)
+
+
+def test_invalid_scene_and_detection_inputs_are_rejected():
+    with pytest.raises(ValueError, match="traffic-light state"):
+        SceneConfig(
+            scene_id="bad_signal",
+            description="",
+            reference_resolution=(100, 100),
+            traffic_light_state="AMBER",
+        )
+
+    with pytest.raises(ValueError, match="zero vector"):
+        LaneConfig(
+            id="bad_lane",
+            name="Bad lane",
+            polygon_coords=((0.0, 0.0), (100.0, 0.0), (100.0, 100.0)),
+            allowed_direction=(0.0, 0.0),
+        )
+
+    with pytest.raises(ValueError, match="positive area"):
+        Detection(bbox=(10.0, 10.0, 10.0, 20.0), confidence=0.9, class_id=2)
+
+    engine = SpatialRuleEngine(load_scene_config(scene_id="intersection_cam_01"))
+    with pytest.raises(ValueError, match="traffic-light state"):
+        engine.set_traffic_light_state("AMBER")
 
 
 def test_stop_line_crossing_red_vs_green():
@@ -69,6 +122,21 @@ def test_stop_line_crossing_red_vs_green():
     )
     assert green_events == []
 
+    person = TrackedObject(
+        track_id=11,
+        class_id=0,
+        class_name="person",
+        confidence=0.9,
+        bbox=(280.0, 445.0, 360.0, 525.0),
+        center=(320.0, 485.0),
+        trajectory=((320.0, 470.0), (320.0, 485.0)),
+    )
+    assert check_stop_line_crossing(
+        person,
+        scene.stop_lines,
+        traffic_light_state="RED",
+    ) == []
+
 
 def test_wrong_way_driving_detection():
     scene = load_scene_config(scene_id="intersection_cam_01")
@@ -98,6 +166,17 @@ def test_wrong_way_driving_detection():
     )
     assert check_wrong_way_driving(ok_track, scene.lanes) == []
 
+    pedestrian = TrackedObject(
+        track_id=9,
+        class_id=0,
+        class_name="person",
+        confidence=0.9,
+        bbox=(780.0, 320.0, 860.0, 400.0),
+        center=(820.0, 360.0),
+        trajectory=((820.0, 300.0), (820.0, 330.0), (820.0, 360.0)),
+    )
+    assert check_wrong_way_driving(pedestrian, scene.lanes) == []
+
 
 def test_polygon_boundary_violation():
     scene = load_scene_config(scene_id="intersection_cam_01")
@@ -119,6 +198,21 @@ def test_polygon_boundary_violation():
     assert len(events) == 1
     assert events[0].violation_type == "LANE_BOUNDARY_VIOLATION"
     assert events[0].rule_id == "solid_divider_median"
+
+    pedestrian = TrackedObject(
+        track_id=4,
+        class_id=0,
+        class_name="person",
+        confidence=0.85,
+        bbox=(610.0, 300.0, 690.0, 380.0),
+        center=(650.0, 340.0),
+        trajectory=((650.0, 340.0),),
+    )
+    assert check_polygon_boundary_violation(
+        pedestrian,
+        scene.restricted_zones,
+        traffic_light_state="GREEN",
+    ) == []
 
 
 def test_rider_helmet_and_seatbelt_association_stub():
@@ -197,8 +291,19 @@ def test_bytetracker_precomputed_detections_and_rule_engine():
     # Verify Task 7 JSON serialization & architecture metadata
     payload = collected[0].to_dict()
     assert set(
-        ["event_id", "violation_type", "track_id", "frame_id", "bbox", "metadata", "rule_version", "scene_version"]
+        [
+            "event_id",
+            "violation_type",
+            "track_id",
+            "frame_id",
+            "bbox",
+            "metadata",
+            "rule_version",
+            "scene_version",
+            "candidate_status",
+        ]
     ).issubset(payload.keys())
+    assert payload["candidate_status"] == "pending_review"
     assert tracks[-1].track_age == 15
     assert tracks[-1].direction is not None and tracks[-1].direction[1] > 0.9
 
@@ -254,30 +359,74 @@ def test_section4_evaluation_benchmark():
     assert metrics["recall"] == 1.0
     assert metrics["f1"] == 1.0
     assert metrics["total_id_switches"] == 0
+    assert metrics["identity_match_rate"] == 1.0
+    assert report["evaluation_scope"] == "synthetic_behavioral_benchmark_only"
+    assert "not a real-world accuracy evaluation" in report["data_source"]
+    assert report["scenarios"][1]["expected_violations"] == [
+        "RED_LIGHT_VIOLATION@gt_red_car",
+        "STOP_LINE_ZONE_VIOLATION@gt_red_car",
+    ]
 
 
-def test_night_enhancement_compare_mode(tmp_path=None):
-    import tempfile
+def test_synthetic_identity_matching_is_one_to_one_and_counts_switches():
+    from src.tracking_and_rules.evaluate import _match_track_id_switches
+
+    def detection(x):
+        return Detection(bbox=(x, 20.0, x + 20.0, 40.0), confidence=0.9, class_id=2, class_name="car")
+
+    def tracked(track_id, x):
+        bbox = (x, 20.0, x + 20.0, 40.0)
+        center = (x + 10.0, 30.0)
+        return TrackedObject(
+            track_id=track_id,
+            class_id=2,
+            class_name="car",
+            confidence=0.9,
+            bbox=bbox,
+            center=center,
+            trajectory=(center,),
+        )
+
+    gt = [("car_a", detection(0.0)), ("car_b", detection(5.0))]
+    previous_ids = {}
+    switches, _, assignment = _match_track_id_switches(
+        gt,
+        [tracked(1, 0.0), tracked(2, 5.0)],
+        previous_ids,
+    )
+    assert switches == 0
+    assert assignment == {"car_a": 1, "car_b": 2}
+
+    switches, _, assignment = _match_track_id_switches(
+        gt,
+        [tracked(1, 5.0), tracked(2, 0.0)],
+        previous_ids,
+    )
+    assert switches == 2
+    assert assignment == {"car_a": 2, "car_b": 1}
+
+
+def test_night_enhancement_compare_mode(tmp_path, monkeypatch):
     import cv2
     from src.tracking_and_rules.evaluate import compare_night_enhancement
 
-    with tempfile.TemporaryDirectory() as td:
-        raw_path = Path(td) / "night_raw.mp4"
-        enh_path = Path(td) / "night_enh.mp4"
-        fourcc = cv2.VideoWriter_fourcc(*"mp4v")
-        for p in (raw_path, enh_path):
-            w = cv2.VideoWriter(str(p), fourcc, 15.0, (320, 240))
-            for _ in range(5):
-                w.write(np.zeros((240, 320, 3), dtype=np.uint8))
-            w.release()
+    monkeypatch.setattr(VehicleTracker, "track_frame", lambda self, frame, frame_id=None: [])
+    raw_path = tmp_path / "night_raw.mp4"
+    enh_path = tmp_path / "night_enh.mp4"
+    fourcc = cv2.VideoWriter_fourcc(*"mp4v")
+    for path in (raw_path, enh_path):
+        writer = cv2.VideoWriter(str(path), fourcc, 15.0, (320, 240))
+        for _ in range(5):
+            writer.write(np.zeros((240, 320, 3), dtype=np.uint8))
+        writer.release()
 
-        report = compare_night_enhancement(
-            raw_source=str(raw_path),
-            enhanced_source=str(enh_path),
-            weights="yolov8n.pt",
-            max_frames=5,
-        )
-        assert report["mode"] == "compare"
-        assert report["night_raw"]["condition"] == "night_raw"
-        assert report["night_enhanced"]["condition"] == "night_enhanced"
-        assert "delta" in report
+    report = compare_night_enhancement(
+        raw_source=str(raw_path),
+        enhanced_source=str(enh_path),
+        weights="yolov8n.pt",
+        max_frames=5,
+    )
+    assert report["mode"] == "compare"
+    assert report["night_raw"]["condition"] == "night_raw"
+    assert report["night_enhanced"]["condition"] == "night_enhanced"
+    assert "delta" in report
