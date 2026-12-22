@@ -1,4 +1,4 @@
-"""Tests for the folder-based five-image detection demo."""
+"""Tests for the folder-based image detection demo."""
 
 import sys
 import tempfile
@@ -11,7 +11,7 @@ from scripts.detection_demo import select_input_images
 
 
 class TestDetectionDemo(unittest.TestCase):
-    def test_selects_first_five_images_in_case_insensitive_order(self):
+    def test_selects_all_images_in_case_insensitive_order(self):
         with tempfile.TemporaryDirectory() as temp_dir:
             root = Path(temp_dir)
             for name in (
@@ -31,18 +31,26 @@ class TestDetectionDemo(unittest.TestCase):
                 ["a.jpeg", "b.jpg", "c.PNG", "d.webp", "E.jpg"],
             )
 
-    def test_requires_requested_number_of_images(self):
+    def test_selects_a_single_image_path(self):
         with tempfile.TemporaryDirectory() as temp_dir:
             root = Path(temp_dir)
-            (root / "one.jpg").touch()
+            image = root / "one.jpg"
+            image.touch()
 
-            with self.assertRaisesRegex(ValueError, "Need at least 5"):
-                select_input_images(root)
+            self.assertEqual(select_input_images(image), [image])
 
-    def test_rejects_non_positive_image_limit(self):
+    def test_empty_folder_has_clear_error(self):
         with tempfile.TemporaryDirectory() as temp_dir:
-            with self.assertRaisesRegex(ValueError, "at least 1"):
-                select_input_images(Path(temp_dir), limit=0)
+            with self.assertRaisesRegex(ValueError, "No supported images"):
+                select_input_images(Path(temp_dir))
+
+    def test_unsupported_single_file_has_clear_error(self):
+        with tempfile.TemporaryDirectory() as temp_dir:
+            path = Path(temp_dir) / "notes.txt"
+            path.touch()
+
+            with self.assertRaisesRegex(ValueError, "Unsupported image"):
+                select_input_images(path)
 
 
 if __name__ == "__main__":

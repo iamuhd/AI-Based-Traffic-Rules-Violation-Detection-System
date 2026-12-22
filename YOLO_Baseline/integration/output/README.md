@@ -6,7 +6,7 @@ The demo writes:
 - `detections.json` — model/checkpoint provenance and per-image detections.
 - `annotated/` — copies of the input images with labeled boxes drawn.
 
-Each image record contains `source_image` (relative to this output folder),
+Each image record contains `source_image` (the resolved source path),
 `annotated_image`, and its detections. Each detection contains `class_id`,
 `class_name`, `confidence`, `xyxy` (pixel coordinates), `center`, `width`,
 and `height`. Future modules should consume `class_name` and geometry from

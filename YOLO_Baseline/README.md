@@ -111,14 +111,15 @@ Generated `.pt` files are ignored by Git by default; the subset training
 script writes its model copy to
 `outputs/models/bdd100k_subset_baseline/best.pt`.
 
-## Five-image detection demo and module handoff
+## Detection demo and module handoff
 
 From the `YOLO_Baseline` directory:
 
 1. Install dependencies with `pip install -r requirements.txt`.
-2. Put at least five original images in `integration/input/images/`.
-   Supported formats include JPG, PNG, BMP, WEBP, and TIFF. The demo chooses
-   the first five filenames in case-insensitive alphabetical order.
+2. Put any number of original images in `integration/input/images/`.
+   Supported formats include JPG, PNG, BMP, WEBP, and TIFF. The demo
+   processes every supported image in the folder, in case-insensitive
+   alphabetical order. To run one image, pass its path with `--input-dir`.
 3. Run the trained model:
 
    ```bash
@@ -126,9 +127,10 @@ From the `YOLO_Baseline` directory:
    ```
 
    It uses `bdd100k_full/best.pt` by default, with confidence 0.25 and
-   640px inference. Override the checkpoint or folders with `--weights`,
-   `--input-dir`, and `--output-dir`.
-4. Open `integration/output/annotated/` to present the five labeled images.
+   640px inference. Choose another checkpoint with `--weights path/to/model.pt`;
+   input and output paths can also be changed with `--input-dir` and
+   `--output-dir`.
+4. Open `integration/output/annotated/` to present the labeled images.
    The sibling `integration/output/detections.json` contains each image's
    detections, coordinates, confidence, and checkpoint hash.
 

@@ -1,4 +1,4 @@
-"""Run the trained detector on a fixed-size folder of demo images."""
+"""Run the trained detector on an image or every image in a demo folder."""
 
 from __future__ import annotations
 
@@ -16,28 +16,25 @@ from task3_yolo.dataset_check import IMAGE_EXTENSIONS
 from task3_yolo.detector import YOLODetector, draw_detections
 
 
-def select_input_images(
-    input_dir: Path, limit: int = 5
-) -> list[Path]:
-    """Select the first ``limit`` supported images in deterministic order."""
-    if limit < 1:
-        raise ValueError("Image limit must be at least 1.")
-    if not input_dir.is_dir():
-        raise FileNotFoundError(f"Input images folder not found: {input_dir}")
+def select_input_images(input_path: Path) -> list[Path]:
+    """Return one supported image or every supported image in a folder."""
+    if input_path.is_file():
+        if input_path.suffix.lower() not in IMAGE_EXTENSIONS:
+            raise ValueError(f"Unsupported image format: {input_path}")
+        return [input_path]
+    if not input_path.is_dir():
+        raise FileNotFoundError(f"Input image or folder not found: {input_path}")
 
     images = sorted(
         (
-            path for path in input_dir.iterdir()
+            path for path in input_path.iterdir()
             if path.is_file() and path.suffix.lower() in IMAGE_EXTENSIONS
         ),
         key=lambda path: (path.name.casefold(), path.name),
     )
-    if len(images) < limit:
-        raise ValueError(
-            f"Need at least {limit} supported images in {input_dir}; "
-            f"found {len(images)}."
-        )
-    return images[:limit]
+    if not images:
+        raise ValueError(f"No supported images found in {input_path}.")
+    return images
 
 
 def sha256_file(path: Path) -> str:
@@ -51,8 +48,8 @@ def sha256_file(path: Path) -> str:
 def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(
         description=(
-            "Run the trained YOLO detector on five images from the "
-            "integration input folder."
+            "Run the trained YOLO detector on one image or every supported "
+            "image in a folder."
         )
     )
     parser.add_argument(
@@ -63,14 +60,16 @@ def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
     parser.add_argument(
         "--input-dir",
         default=str(PROJECT_ROOT / "integration" / "input" / "images"),
-        help="Folder containing the demo images.",
+        help=(
+            "One image or folder containing images "
+            "(default: integration input folder)."
+        ),
     )
     parser.add_argument(
         "--output-dir",
         default=str(PROJECT_ROOT / "integration" / "output"),
         help="Folder where detections.json and annotated images are written.",
     )
-    parser.add_argument("--count", type=int, default=5)
     parser.add_argument("--conf", type=float, default=0.25)
     parser.add_argument("--iou", type=float, default=0.45)
     parser.add_argument("--imgsz", type=int, default=640)
@@ -85,11 +84,11 @@ def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
 def main(argv: Sequence[str] | None = None) -> int:
     args = parse_args(argv)
     weights = Path(args.weights).expanduser()
-    input_dir = Path(args.input_dir).expanduser()
+    input_path = Path(args.input_dir).expanduser()
     output_dir = Path(args.output_dir).expanduser()
 
     try:
-        images = select_input_images(input_dir, args.count)
+        images = select_input_images(input_path)
     except (FileNotFoundError, ValueError) as exc:
         print(f"Cannot start demo: {exc}")
         return 2
@@ -140,9 +139,7 @@ def main(argv: Sequence[str] | None = None) -> int:
 
         records.append(
             {
-                "source_image": str(
-                    Path("..") / "input" / "images" / image_path.name
-                ),
+                "source_image": str(image_path.resolve()),
                 "annotated_image": str(output_path.relative_to(output_dir)),
                 "inference_seconds": round(elapsed, 4),
                 "detections": [item.to_dict() for item in detections],
