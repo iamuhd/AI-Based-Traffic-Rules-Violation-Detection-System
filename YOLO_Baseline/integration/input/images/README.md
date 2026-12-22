@@ -1,6 +1,6 @@
 # Demo image input
 
-Place at least five original image files in this folder for the supervisor
+Place at least five original image files in this folder for the detection
 demo. Supported formats: JPG, JPEG, PNG, BMP, WEBP, TIF, and TIFF.
 
 The demo selects the first five filenames in case-insensitive alphabetical

@@ -111,7 +111,7 @@ Generated `.pt` files are ignored by Git by default; the subset training
 script writes its model copy to
 `outputs/models/bdd100k_subset_baseline/best.pt`.
 
-## Five-image supervisor demo and module handoff
+## Five-image detection demo and module handoff
 
 From the `YOLO_Baseline` directory:
 
@@ -122,7 +122,7 @@ From the `YOLO_Baseline` directory:
 3. Run the trained model:
 
    ```bash
-   python -m scripts.supervisor_demo
+   python -m scripts.detection_demo
    ```
 
    It uses `bdd100k_full/best.pt` by default, with confidence 0.25 and

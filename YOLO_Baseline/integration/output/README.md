@@ -1,6 +1,6 @@
 # Detector output contract
 
-Run `python -m scripts.supervisor_demo` from the `YOLO_Baseline` directory.
+Run `python -m scripts.detection_demo` from the `YOLO_Baseline` directory.
 The demo writes:
 
 - `detections.json` — model/checkpoint provenance and per-image detections.

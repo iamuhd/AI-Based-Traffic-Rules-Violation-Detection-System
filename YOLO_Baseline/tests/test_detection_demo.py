@@ -1,4 +1,4 @@
-"""Tests for the folder-based five-image supervisor demo."""
+"""Tests for the folder-based five-image detection demo."""
 
 import sys
 import tempfile
@@ -7,10 +7,10 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from scripts.supervisor_demo import select_input_images
+from scripts.detection_demo import select_input_images
 
 
-class TestSupervisorDemo(unittest.TestCase):
+class TestDetectionDemo(unittest.TestCase):
     def test_selects_first_five_images_in_case_insensitive_order(self):
         with tempfile.TemporaryDirectory() as temp_dir:
             root = Path(temp_dir)

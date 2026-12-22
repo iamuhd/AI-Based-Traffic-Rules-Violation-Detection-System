@@ -15,7 +15,7 @@ outputs/*
 *.pt
 configs/generated_*.yaml
 
-# Local supervisor demo inputs and generated integration outputs
+# Local detection demo inputs and generated integration outputs
 integration/input/images/*
 !integration/input/images/README.md
 integration/output/detections.json
