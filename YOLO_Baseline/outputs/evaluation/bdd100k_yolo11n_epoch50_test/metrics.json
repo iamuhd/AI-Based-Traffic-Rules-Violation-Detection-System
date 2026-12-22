@@ -1,0 +1,11 @@
+{
+  "checkpoint": "/kaggle/working/runs/train/bdd100k_local_640/weights/best.pt",
+  "epochs_trained": 50,
+  "dataset_config": "/kaggle/working/bdd100k_local.yaml",
+  "split": "test",
+  "precision": 0.6773241135942968,
+  "recall": 0.4001675674744501,
+  "f1": 0.5031002052098899,
+  "map50": 0.44360568788600874,
+  "map50_95": 0.24337845263629654
+}
