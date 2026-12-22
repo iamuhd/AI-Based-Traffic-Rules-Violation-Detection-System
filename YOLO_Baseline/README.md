@@ -15,6 +15,9 @@ outputs/
   evaluation/            Metrics and validation reports/plots
   predictions/           Annotated prediction examples
   models/                 Locally generated subset model snapshots
+integration/
+  input/images/           Images passed to the detector
+  output/                 detections.json and annotated images for other modules
 scripts/                 Dataset and model command-line tools
 task3_yolo/              Reusable detector API and dataset validation
 tests/                   Unit tests
@@ -107,6 +110,34 @@ The default prediction output is under `outputs/predictions/`.
 Generated `.pt` files are ignored by Git by default; the subset training
 script writes its model copy to
 `outputs/models/bdd100k_subset_baseline/best.pt`.
+
+## Five-image supervisor demo and module handoff
+
+From the `YOLO_Baseline` directory:
+
+1. Install dependencies with `pip install -r requirements.txt`.
+2. Put at least five original images in `integration/input/images/`.
+   Supported formats include JPG, PNG, BMP, WEBP, and TIFF. The demo chooses
+   the first five filenames in case-insensitive alphabetical order.
+3. Run the trained model:
+
+   ```bash
+   python -m scripts.supervisor_demo
+   ```
+
+   It uses `bdd100k_full/best.pt` by default, with confidence 0.25 and
+   640px inference. Override the checkpoint or folders with `--weights`,
+   `--input-dir`, and `--output-dir`.
+4. Open `integration/output/annotated/` to present the five labeled images.
+   The sibling `integration/output/detections.json` contains each image's
+   detections, coordinates, confidence, and checkpoint hash.
+
+The output JSON is the folder-based handoff for future modules. Detection
+records expose both the model's `class_id` and `class_name`; downstream
+modules should use `class_name` and geometry rather than assuming class IDs
+are consistent across different model versions. See
+`integration/output/README.md` for the output contract. Input images and
+generated output files are local and ignored by Git.
 
 ## Detector API
 
