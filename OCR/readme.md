@@ -41,7 +41,12 @@ confidence, and an uncertainty flag remain separate; this demo only emits
 reviewable OCR records and does not confirm violations or initiate penalties.
 Detected but unreadable plates are retained with empty text and an uncertain
 status. This standalone demo does not add violation types, event timestamps, or
-review decisions; those belong to the integrated backend pipeline.
+review decisions; its timestamp is for the selected OCR frame, not a violation
+event. Those event records belong to the integrated backend pipeline.
+The CSV includes vehicle ID, consensus text, OCR confidence, plate-detector
+confidence, uncertainty reasons, and the frame number/timestamp of the selected
+crop. OCR confidence is a character-count-weighted average of EasyOCR region
+confidences; it is not a calibrated per-character probability.
 
 ## Train and evaluate
 
