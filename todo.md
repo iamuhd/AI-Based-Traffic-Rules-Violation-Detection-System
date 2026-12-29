@@ -13,17 +13,26 @@ data and a held-out split are available.
 - [ ] Evaluate plate localization and OCR on a held-out, source-separated split;
   report detector metrics, character-level accuracy, exact-plate accuracy, and
   results by condition.
-- [ ] Calibrate OCR confidence and uncertainty thresholds against labeled data;
-  report detector confidence separately from OCR confidence.
-- [ ] Add per-character confidence if supported by the selected OCR engine, or
-  retain/document the current engine-region aggregate as a known limitation.
-- [ ] Add integration tests for crop/preprocessing, model-result handling,
-  timestamped CSV/crop output, and empty/blurred/occluded plate cases.
+- [ ] Calibrate OCR confidence and uncertainty thresholds against labeled data.
+- [x] Report plate-detector confidence separately from OCR confidence and
+  document that OCR confidence is an uncalibrated character-weighted aggregate
+  of EasyOCR region confidences (`OCR/readme.md`).
+- [ ] Expose per-character confidence if supported by the selected OCR engine;
+  EasyOCR's current integration only exposes region-level confidence.
+- [x] Add unit coverage for OCR normalization, consensus/uncertainty behavior,
+  unsafe archive paths, and mocked timestamped CSV/crop output
+  (`OCR/tests/test_plate_ocr.py`).
+- [ ] Add direct tests for crop bounds/preprocessing and detector/OCR model
+  result handling.
+- [ ] Add real or representative fixtures for blurred and occluded plate cases.
 - [ ] Benchmark OCR latency and end-to-end FPS on documented CPU/GPU settings.
 - [ ] Set and document access controls, retention, and redaction expectations
   for plate text and stored crops in local/demo deployments.
-- [ ] Bound dataset archive size/expanded size and reject ambiguous or stale
-  dataset YAMLs before training.
+- [x] Reject archive paths that escape the extraction directory and require one
+  `data.yaml` for ZIP training (`OCR/plate_ocr/train.py`).
+- [ ] Bound compressed and expanded dataset archive size before extraction.
+- [ ] Validate dataset YAML paths/content and detect stale or mismatched
+  configurations before training.
 
 ## Cross-folder work: seven work areas
 
@@ -47,8 +56,10 @@ data and a held-out split are available.
 
 - [ ] Define a shared detection schema based on class name, confidence, and
   geometry, and integrate the YOLO detector with the video pipeline.
-- [ ] Validate class mappings for each checkpoint; keep the BDD100K vehicle
-  model distinct from a plate-localization model.
+- [x] Document the BDD100K checkpoint as a vehicle detector and keep it distinct
+  from the required plate-localization model (`OCR/readme.md`).
+- [ ] Validate checkpoint class names at runtime and pass detections through
+  the shared class-name/geometry schema instead of hard-coded class IDs.
 - [ ] Report per-class precision, recall, F1, mAP@0.5, model provenance, and
   held-out split details.
 
